@@ -41,16 +41,24 @@ const sendTokenResponse = (res, statusCode, user, token) => {
   });
 };
 
-const buildOtpResponse = ({ email, emailSent, devOtp }) => {
+const buildOtpResponse = ({
+  email,
+  emailSent,
+  devOtp,
+  successMessage = "Verification code sent to your email",
+  failureMessage = "Email delivery failed. Use the development OTP shown here.",
+  requiresVerification = true,
+}) => {
   const response = {
     success: true,
-    requiresVerification: true,
     email,
     emailSent,
-    message: emailSent
-      ? "Verification code sent to your email"
-      : "Email delivery failed. Use the development OTP shown here.",
+    message: emailSent ? successMessage : failureMessage,
   };
+
+  if (requiresVerification) {
+    response.requiresVerification = true;
+  }
 
   if (!emailSent && devOtp) {
     response.devOtp = devOtp;
@@ -241,15 +249,13 @@ export const resendOTP = async (req, res) => {
       context: "resend",
     });
 
-    res.json({
-      ...buildOtpResponse({
+    res.json(
+      buildOtpResponse({
         email: user.email,
         ...delivery,
-      }),
-      message: delivery.emailSent
-        ? "A new verification code has been sent to your email"
-        : "Email delivery failed. Use the development OTP shown here.",
-    });
+        successMessage: "A new verification code has been sent to your email",
+      })
+    );
   } catch (error) {
     console.error("[AUTH] Resend OTP Error:", error.message);
     res.status(500).json({ error: "Failed to resend OTP" });
@@ -383,22 +389,22 @@ export const forgotPassword = async (req, res) => {
       emailSent = false;
     }
 
-    const response = {
-      success: true,
-      email: user.email,
-      emailSent,
-      message: emailSent
-        ? "Password reset code sent to your email."
-        : "Email delivery failed.",
-    };
-
     // In development, expose the OTP if email failed
-    if (!IS_PRODUCTION && !emailSent) {
-      response.devOtp = otp;
+    const devOtp = !IS_PRODUCTION && !emailSent ? otp : undefined;
+    if (devOtp) {
       console.warn(`[AUTH] Development reset OTP for ${user.email}: ${otp}`);
     }
 
-    res.json(response);
+    res.json(
+      buildOtpResponse({
+        email: user.email,
+        emailSent,
+        devOtp,
+        successMessage: "Password reset code sent to your email.",
+        failureMessage: "Email delivery failed.",
+        requiresVerification: false,
+      })
+    );
   } catch (error) {
     console.error("[AUTH] Forgot Password Error:", error.message);
     res.status(500).json({ error: "Failed to process password reset request" });
