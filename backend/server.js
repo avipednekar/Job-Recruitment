@@ -8,9 +8,16 @@ dotenv.config({ path: resolve(__dirname, ".env") });
 const { default: connectDB } = await import("./config/db.js");
 const { createApp } = await import("./app.js");
 const { getEmailConfigStatus } = await import("./utils/email.utils.js");
+const { runStartupIngestion, startScheduledIngestion } = await import(
+  "./services/job-ingestion.service.js"
+);
 
 // Connect to MongoDB Atlas
-connectDB();
+await connectDB();
+
+// Initialize job ingestion: check DB and start 12h background scheduler
+runStartupIngestion();
+startScheduledIngestion(12);
 
 const emailConfig = getEmailConfigStatus();
 console.log(
@@ -23,3 +30,4 @@ const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => {
   console.log(`✅ Backend server running on port ${PORT}`);
 });
+

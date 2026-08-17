@@ -7,7 +7,9 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "dev:all": "concurrently \"npm run dev\" \"npm --prefix ../frontend run dev\" \"cd ../ai-service && python app.py\"",
+    "sync:jobs": "node scripts/sync-jobs.js",
     "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --forceExit --detectOpenHandles",
+
     "test:watch": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --watch --forceExit --detectOpenHandles"
   },
   "keywords": [],

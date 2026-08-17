@@ -27,12 +27,20 @@ const jobSchema = new mongoose.Schema(
     },
     embedding: { type: [Number], default: [] },
     source: { type: String, enum: ["manual", "external"], default: "manual" },
+    external_id: { type: String, sparse: true },
+    apply_link: { type: String, default: "" },
+    external_source: { type: String, default: "" },
+    postedAt: { type: Date, default: Date.now },
+    tags: { type: [String], default: [] },
     postedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },
   { timestamps: true },
 );
 
-// Text index for search
-jobSchema.index({ title: "text", company: "text", description: "text" });
+// Compound text index for fast keyword search across title, company, description, and skills
+jobSchema.index({ title: "text", company: "text", description: "text", skills: "text" });
+jobSchema.index({ source: 1, createdAt: -1 });
+jobSchema.index({ external_id: 1 }, { sparse: true });
 
 export default mongoose.model("Job", jobSchema);
+

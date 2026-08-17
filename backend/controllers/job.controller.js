@@ -116,57 +116,42 @@ const fetchRecommendedExternalJobs = async ({
   candidateYears,
   inferredRole,
 }) => {
-  const query = buildExternalJobQuery(candidate) || inferredRole || "software engineer";
-  const queries = buildExternalJobQueries(candidate);
-
-  if (!process.env.RAPIDAPI_KEY) {
-    console.warn("Missing RAPIDAPI_KEY. External jobs disabled.");
-    return [];
-  }
-
-  let response;
   try {
-    response = await axios.get("https://jsearch.p.rapidapi.com/search", {
-      params: { query: `${query} in ${candidateLocation || "India"}`, num_pages: 1 },
-      headers: {
-        "x-rapidapi-key": process.env.RAPIDAPI_KEY,
-        "x-rapidapi-host": "jsearch.p.rapidapi.com"
-      }
+    const rawJobs = await Job.find({ source: "external", status: "active" })
+      .sort({ postedAt: -1, createdAt: -1 })
+      .limit(100)
+      .lean();
+
+    const jobs = rawJobs.map((job) => ({
+      id: job._id?.toString() || job.external_id,
+      title: job.title,
+      company: job.company,
+      location: job.location,
+      description: job.description,
+      employment_type: job.employment_type || "Full-time",
+      remote: Boolean(job.remote),
+      logo: job.logo || "",
+      apply_link: job.apply_link || "",
+      external_url: job.apply_link || "",
+      postedAt: job.postedAt || job.createdAt,
+      experience_range: job.experience_level || "",
+      skills: job.skills || [],
+      source: job.external_source || "external",
+    }));
+
+    return buildExternalRecommendationJobs({
+      jobs,
+      candidateSkills,
+      candidateLocation,
+      candidateYears,
+      inferredRole,
     });
   } catch (error) {
-    if (error.response && error.response.status === 429) {
-      console.warn("RapidAPI Rate Limit Exceeded (429) during recommendations. Returning empty.");
-      return [];
-    }
-    throw error;
+    console.warn("[Job Recs] Error fetching external jobs from DB:", error.message);
+    return [];
   }
-
-  const rawJobs = response.data?.data || [];
-  const jobs = rawJobs.map(job => ({
-    id: job.job_id,
-    title: job.job_title,
-    company: job.employer_name,
-    location: [job.job_city, job.job_state, job.job_country].filter(Boolean).join(", "),
-    description: job.job_description,
-    employment_type: job.job_employment_type?.replace(/_/g, " "),
-    remote: job.job_is_remote,
-    logo: job.employer_logo,
-    apply_link: job.job_apply_link,
-    external_url: job.job_apply_link,
-    postedAt: job.job_posted_at_datetime_utc,
-    experience_level: job.job_required_experience?.required_experience_in_months
-      ? `${Math.round(job.job_required_experience.required_experience_in_months / 12)}+ years`
-      : "",
-  }));
-
-  return buildExternalRecommendationJobs({
-    jobs,
-    candidateSkills,
-    candidateLocation,
-    candidateYears,
-    inferredRole,
-  });
 };
+
 
 /* ──────────────────────────────────────────────
    GET /api/jobs — Search, filter, paginate
