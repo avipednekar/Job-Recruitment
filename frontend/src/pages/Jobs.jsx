@@ -427,50 +427,76 @@ export default function Jobs() {
     setter(current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
   };
 
-  // Soft filter logic — dims non-matching jobs instead of hiding
+  // Soft filter logic — dims non-matching jobs in real-time
   const applyFilters = useCallback((jobs) => {
     return jobs.map((job) => {
       let matches = true;
 
+      // Job Type filter
       if (selectedTypes.length) {
-        matches = matches && selectedTypes.some((t) => (job.employment_type || "Full-time").toLowerCase().includes(t.toLowerCase()));
+        matches = matches && selectedTypes.some((t) =>
+          (job.employment_type || "Full-time").toLowerCase().includes(t.toLowerCase())
+        );
       }
 
+      // Remote filter
       if (remoteOnly) {
         matches = matches && Boolean(job.remote);
       }
 
+      // Experience level filter
+      if (selectedLevels.length) {
+        const text = `${job.experience_range || ""} ${job.title || ""} ${job.description || ""}`.toLowerCase();
+        matches = matches && selectedLevels.some((lvl) => {
+          const l = lvl.toLowerCase();
+          if (l.includes("entry") || l.includes("fresher")) {
+            return text.includes("entry") || text.includes("fresher") || text.includes("junior") || text.includes("graduate") || text.includes("intern");
+          }
+          if (l.includes("1-3") || l.includes("1 to 3")) {
+            return text.includes("1-3") || text.includes("1 to 3") || text.includes("2+") || text.includes("1+") || text.includes("junior") || text.includes("associate");
+          }
+          if (l.includes("3+") || l.includes("3 to 5")) {
+            return text.includes("3+") || text.includes("3-5") || text.includes("4+") || text.includes("mid");
+          }
+          if (l.includes("5+") || l.includes("lead") || l.includes("manager")) {
+            return text.includes("5+") || text.includes("6+") || text.includes("7+") || text.includes("senior") || text.includes("lead") || text.includes("manager") || text.includes("principal");
+          }
+          return text.includes(l);
+        });
+      }
+
+      // Minimum Salary filter
+      if (salaryMin > 0) {
+        const salaryText = String(job.salary_range || "");
+        const nums = salaryText.match(/\d[\d,.]*/g);
+        if (nums && nums.length > 0) {
+          const highestNum = Math.max(...nums.map((n) => Number(n.replace(/,/g, ""))));
+          if (highestNum > 0 && highestNum < salaryMin * 1000) {
+            matches = false;
+          }
+        }
+      }
+
       return { ...job, _softFiltered: !matches };
     });
-  }, [selectedTypes, remoteOnly]);
+  }, [selectedTypes, remoteOnly, selectedLevels, salaryMin]);
 
   const loadJobs = useCallback(async () => {
     try {
       setLoadingJobs(true);
       setJobsError("");
 
-      const cacheKey = JSON.stringify({ q: searchParams.q || "", location: searchParams.location || "" });
-      const cached = sessionStorage.getItem(`jobsCache-${cacheKey}`);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        setExternalJobs(parsed.jobs || []);
-        setExternalMeta(parsed.meta || null);
-        setLoadingJobs(false);
-        return;
-      }
-
       const externalRes = await fetchExternalJobs({
         q: searchParams.q || "",
         location: searchParams.location || "",
+        remote: searchParams.remote || "",
+        type: searchParams.type || "",
+        experience: searchParams.experience || "",
+        salaryMin: searchParams.salaryMin || "",
       });
 
       setExternalJobs(externalRes.data.jobs || []);
       setExternalMeta(externalRes.data.meta || null);
-      
-      sessionStorage.setItem(`jobsCache-${cacheKey}`, JSON.stringify({
-         jobs: externalRes.data.jobs || [],
-         meta: externalRes.data.meta || null
-      }));
     } catch (error) {
       console.error("Failed to load jobs:", error);
       setExternalJobs([]);
@@ -480,6 +506,7 @@ export default function Jobs() {
       setLoadingJobs(false);
     }
   }, [searchParams]);
+
 
   const loadRecommendations = useCallback(async () => {
     if (user?.role !== "job_seeker") {

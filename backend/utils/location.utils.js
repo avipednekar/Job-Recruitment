@@ -61,9 +61,43 @@ export const resolveSearchLocationTerms = (location = "") => {
 export const getExternalJobLocationText = (job) => normalizeText(job?.location || "");
 
 export const isIndiaLocation = (value = "") =>
-  splitLocationParts(value).some((part) => INDIA_LOCATION_PARTS.has(part));
+  splitLocationParts(value).some((part) => INDIA_LOCATION_PARTS.has(part) || INDIA_STATE_TERMS.has(part));
 
-export const isIndiaExternalJob = (job) => isIndiaLocation(job?.location || "");
+export const isIndiaExternalJob = (job) => isStrictlyIndiaJob(job?.location || "");
+
+const FOREIGN_RESTRICTION_PATTERN =
+  /\b(usa|united states|u\.s\.|us\b|uk\b|united kingdom|germany|deutschland|berlin|hamburg|munich|frankfurt|france|paris|canada|toronto|vancouver|japan|tokyo|colombia|bogota|brazil|sao paulo|australia|sydney|melbourne|spain|madrid|barcelona|netherlands|amsterdam|singapore|ireland|dublin|poland|warsaw|italy|rome|milan|sweden|stockholm|switzerland|zurich|austria|vienna|mexico|israel|tel aviv|americas|latam|emea|na only|us only|us\/canada|latin america)\b/i;
+
+const INDIA_CITIES_PATTERN =
+  /\b(india|bharat|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|new delhi|delhi ncr|gurgaon|gurugram|noida|greater noida|chennai|kolkata|ahmedabad|jaipur|kochi|coimbatore|indore|chandigarh|trivandrum|thiruvananthapuram|nagpur|bhopal|visakhapatnam|surat|vadodara|mysore|mysuru|mangalore|bhubaneswar|karnataka|maharashtra|telangana|tamil nadu|haryana|uttar pradesh|west bengal|kerala|gujarat|rajasthan)\b/i;
+
+/**
+ * Strict India Validator:
+ * Ensures a job is strictly located in India (Bangalore, Hyderabad, Pune, Mumbai, Gurgaon, Noida, etc.)
+ * or is an unconstrained worldwide remote job that is open to Indian candidates.
+ */
+export const isStrictlyIndiaJob = (locationStr = "") => {
+  const norm = String(locationStr || "").toLowerCase().trim();
+  if (!norm) return false;
+
+  // 1. Direct match for India or Indian cities/states
+  if (INDIA_CITIES_PATTERN.test(norm)) {
+    return true;
+  }
+
+  // 2. If it contains a foreign country / region restriction and does NOT mention India, reject it
+  if (FOREIGN_RESTRICTION_PATTERN.test(norm)) {
+    return false;
+  }
+
+  // 3. Truly open / global remote
+  if (/^(remote|worldwide|anywhere|global|remote - global|global - remote)$/i.test(norm)) {
+    return true;
+  }
+
+  return false;
+};
+
 
 export const matchesAnyLocationTerm = (jobLocation, terms = []) =>
   terms.some((term) => jobLocation.includes(term) || term.includes(jobLocation));

@@ -29,12 +29,15 @@ export const fetchExternalJobs = async (req, res) => {
       q,
       location: requestedLocation,
       remote,
+      type,
+      experience,
+      salaryMin,
       page = 1,
-      limit = 20,
+      limit = 30,
     } = req.query;
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 20));
+    const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 30));
 
     let candidate = null;
     let resolvedLocation = String(requestedLocation || "").trim();
@@ -73,6 +76,49 @@ export const fetchExternalJobs = async (req, res) => {
       ];
     }
 
+    // Job type filter
+    if (type) {
+      const typeList = String(type)
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean);
+      if (typeList.length) {
+        filter.employment_type = { $in: typeList.map((t) => new RegExp(t, "i")) };
+      }
+    }
+
+    // Experience filter
+    if (experience) {
+      const expList = String(experience)
+        .split(",")
+        .map((e) => e.trim())
+        .filter(Boolean);
+      if (expList.length) {
+        const expRegexes = expList.map((e) => new RegExp(e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
+        filter.$and = filter.$and || [];
+        filter.$and.push({
+          $or: [
+            { experience_level: { $in: expRegexes } },
+            { description: { $in: expRegexes } },
+            { title: { $in: expRegexes } },
+          ],
+        });
+      }
+    }
+
+    // Salary filter
+    const minSalaryNum = Number(salaryMin) || 0;
+    if (minSalaryNum > 0) {
+      filter.$and = filter.$and || [];
+      filter.$and.push({
+        $or: [
+          { salary_max: { $gte: minSalaryNum * 1000 } },
+          { salary_min: { $gte: minSalaryNum * 1000 } },
+          { salary_min: 0, salary_max: 0 }, // include unspecified salaries so they are not eliminated
+        ],
+      });
+    }
+
     if (remote === "true" || remote === true) {
       filter.remote = true;
     } else if (resolvedLocation) {
@@ -91,13 +137,20 @@ export const fetchExternalJobs = async (req, res) => {
         locRegex = /mumbai|remote\s*-\s*india|^remote$|worldwide|anywhere/i;
       } else if (normLoc.includes("gurgaon") || normLoc.includes("gurugram") || normLoc.includes("delhi") || normLoc.includes("noida")) {
         locRegex = /delhi|gurgaon|gurugram|noida|delhi ncr|remote\s*-\s*india|^remote$|worldwide|anywhere/i;
+      } else if (normLoc.includes("chennai")) {
+        locRegex = /chennai|remote\s*-\s*india|^remote$|worldwide|anywhere/i;
       } else {
         const escaped = resolvedLocation.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        locRegex = new RegExp(`${escaped}|^remote$|worldwide|anywhere`, "i");
+        locRegex = new RegExp(`${escaped}|remote\\s*-\\s*india|^remote$|worldwide|anywhere`, "i");
       }
 
       filter.location = locRegex;
+    } else {
+      // Default: Always ensure only India and Remote India / Global jobs are returned
+      filter.location = /india|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|jaipur|kochi|chandigarh|remote/i;
     }
+
+
 
 
 

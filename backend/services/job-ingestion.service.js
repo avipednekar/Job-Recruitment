@@ -4,7 +4,16 @@ import { fetchArbeitnowJobs } from "./fetchers/arbeitnow.fetcher.js";
 import { fetchJobicyJobs } from "./fetchers/jobicy.fetcher.js";
 import { fetchATSJobs } from "./fetchers/ats.fetcher.js";
 import { fetchJSearchJobs } from "./fetchers/jsearch.fetcher.js";
+import { isStrictlyIndiaJob } from "../utils/location.utils.js";
 import { COMMON_TECH_SKILLS } from "../utils/constants.js";
+
+
+// Helper used to clean locations
+function normalizeLocationString(location = "") {
+  const loc = String(location || "").trim();
+  if (!loc || /^remote$/i.test(loc)) return "Remote - India";
+  return loc;
+}
 
 // State
 let isIngesting = false;
@@ -132,11 +141,16 @@ export async function runJobIngestion({ force = false } = {}) {
       return { status: "no_jobs", totalFetched: 0 };
     }
 
-    // 2. Normalize, clean, and deduplicate
+    // 2. Normalize, clean, and deduplicate strictly for India
     const sourceBreakdown = {};
     const dedupeMap = new Map();
 
     for (const job of rawJobs) {
+      // STRICT FILTER: Only accept jobs in India or open to Indian candidates
+      if (!isStrictlyIndiaJob(job.location)) {
+        continue;
+      }
+
       const cleanDesc = cleanHtml(job.description);
       const key = (
         job.external_id ||
@@ -154,16 +168,18 @@ export async function runJobIngestion({ force = false } = {}) {
       const source = job.external_source || "Public API";
       sourceBreakdown[source] = (sourceBreakdown[source] || 0) + 1;
 
+      const cleanLocation = normalizeLocationString(job.location);
+
       dedupeMap.set(key, {
         title: String(job.title || "Software Engineer").trim(),
         company: String(job.company || "Company").trim(),
-        location: String(job.location || "Remote").trim(),
+        location: cleanLocation,
         description: cleanDesc || "No description provided.",
         salary_range: job.salary_range || "",
         salary_min: salaryNums.min,
         salary_max: salaryNums.max,
         employment_type: job.employment_type || "Full-time",
-        remote: Boolean(job.remote),
+        remote: Boolean(job.remote || /remote/i.test(cleanLocation)),
         logo: job.logo || "",
         apply_link: job.apply_link || "",
         source: "external",
@@ -175,6 +191,16 @@ export async function runJobIngestion({ force = false } = {}) {
         status: "active",
       });
     }
+
+    // Purge any foreign-only external jobs from previous syncs
+    await Job.deleteMany({
+      source: "external",
+      location: {
+        $regex: /germany|deutschland|berlin|hamburg|munich|frankfurt|france|paris|united states|usa\b|u\.s\.|uk\b|united kingdom|canada|toronto|vancouver|japan|tokyo|colombia|bogota|brazil|spain|madrid|australia|sydney|melbourne|singapore|netherlands|amsterdam|poland|italy|sweden|switzerland|austria|mexico|israel/i,
+        $not: /india/i,
+      },
+    });
+
 
     const normalizedJobs = Array.from(dedupeMap.values());
     console.log(`[Job Ingestion] Normalized & deduplicated down to ${normalizedJobs.length} unique jobs.`);
