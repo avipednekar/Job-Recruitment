@@ -45,7 +45,43 @@ export const INDIA_STATE_TERMS = new Set([
 export const LOCATION_PREFIX_PATTERN =
   /^(village|vill|post|po|tal|taluka|tehsil|dist|district|near|via)\s+/i;
   
-export const INDIA_LOCATION_PARTS = new Set(["india", "in", "ind", "bharat"]);
+export const INDIA_LOCATION_PARTS = new Set([
+  "india",
+  "in",
+  "ind",
+  "bharat",
+  "bengaluru",
+  "bangalore",
+  "hyderabad",
+  "pune",
+  "mumbai",
+  "delhi",
+  "new delhi",
+  "delhi ncr",
+  "gurgaon",
+  "gurugram",
+  "noida",
+  "greater noida",
+  "chennai",
+  "kolkata",
+  "ahmedabad",
+  "jaipur",
+  "kochi",
+  "coimbatore",
+  "indore",
+  "chandigarh",
+  "trivandrum",
+  "thiruvananthapuram",
+  "nagpur",
+  "bhopal",
+  "visakhapatnam",
+  "surat",
+  "vadodara",
+  "mysore",
+  "mysuru",
+  "mangalore",
+  "bhubaneswar",
+]);
 
 export const GENERIC_SEARCH_SKILLS = new Set([
   "algorithms",

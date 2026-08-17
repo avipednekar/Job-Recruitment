@@ -76,11 +76,30 @@ export const fetchExternalJobs = async (req, res) => {
     if (remote === "true" || remote === true) {
       filter.remote = true;
     } else if (resolvedLocation) {
-      const locRegex = new RegExp(resolvedLocation.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-      filter.$or = filter.$or
-        ? [{ $and: [{ $or: filter.$or }, { $or: [{ location: locRegex }, { remote: true }] }] }]
-        : [{ location: locRegex }, { remote: true }];
+      const normLoc = resolvedLocation.toLowerCase().trim();
+      let locRegex;
+
+      if (normLoc === "india" || normLoc.includes("india")) {
+        locRegex = /india|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|gurgaon|gurugram|noida|chennai|kolkata|ahmedabad|jaipur|kochi|chandigarh|remote\s*-\s*india|^remote$|worldwide|anywhere/i;
+      } else if (normLoc.includes("bangalore") || normLoc.includes("bengaluru")) {
+        locRegex = /bengaluru|bangalore|remote\s*-\s*india|^remote$|worldwide|anywhere/i;
+      } else if (normLoc.includes("hyderabad")) {
+        locRegex = /hyderabad|remote\s*-\s*india|^remote$|worldwide|anywhere/i;
+      } else if (normLoc.includes("pune")) {
+        locRegex = /pune|remote\s*-\s*india|^remote$|worldwide|anywhere/i;
+      } else if (normLoc.includes("mumbai")) {
+        locRegex = /mumbai|remote\s*-\s*india|^remote$|worldwide|anywhere/i;
+      } else if (normLoc.includes("gurgaon") || normLoc.includes("gurugram") || normLoc.includes("delhi") || normLoc.includes("noida")) {
+        locRegex = /delhi|gurgaon|gurugram|noida|delhi ncr|remote\s*-\s*india|^remote$|worldwide|anywhere/i;
+      } else {
+        const escaped = resolvedLocation.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        locRegex = new RegExp(`${escaped}|^remote$|worldwide|anywhere`, "i");
+      }
+
+      filter.location = locRegex;
     }
+
+
 
     // 4. Query jobs from database
     const jobs = await Job.find(filter)

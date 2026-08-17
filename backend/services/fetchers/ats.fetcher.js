@@ -1,23 +1,32 @@
 import axios from "axios";
 
-// Leading tech companies with verified active public Greenhouse & Lever ATS boards
+// Leading Indian tech companies & global giants with Indian engineering hubs
 const GREENHOUSE_COMPANIES = [
+  { slug: "phonepe", name: "PhonePe" },
+  { slug: "inmobi", name: "InMobi" },
+  { slug: "postman", name: "Postman" },
+  { slug: "groww", name: "Groww" },
+  { slug: "mongodb", name: "MongoDB" },
+  { slug: "twilio", name: "Twilio" },
+  { slug: "rubrik", name: "Rubrik" },
+  { slug: "okta", name: "Okta" },
+  { slug: "datadog", name: "Datadog" },
+  { slug: "elastic", name: "Elastic" },
+  { slug: "cloudflare", name: "Cloudflare" },
+  { slug: "stripe", name: "Stripe" },
   { slug: "airbnb", name: "Airbnb" },
   { slug: "figma", name: "Figma" },
-  { slug: "stripe", name: "Stripe" },
   { slug: "discord", name: "Discord" },
-  { slug: "cloudflare", name: "Cloudflare" },
-  { slug: "datadog", name: "Datadog" },
   { slug: "gitlab", name: "GitLab" },
-  { slug: "elastic", name: "Elastic" },
-  { slug: "gusto", name: "Gusto" },
+  { slug: "thoughtworks", name: "Thoughtworks" },
 ];
 
 const LEVER_COMPANIES = [
+  { slug: "cred", name: "CRED" },
   { slug: "spotify", name: "Spotify" },
-  { slug: "udemy", name: "Udemy" },
   { slug: "palantir", name: "Palantir" },
 ];
+
 
 
 /**
@@ -35,7 +44,7 @@ async function fetchGreenhouseCompanyJobs(company) {
     });
 
     const jobs = response.data?.jobs || [];
-    return jobs.slice(0, 15).map((job) => ({
+    return jobs.slice(0, 50).map((job) => ({
       external_id: `gh-${company.slug}-${job.id}`,
       title: job.title || "Software Engineer",
       company: company.name,
